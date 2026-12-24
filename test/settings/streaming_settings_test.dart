@@ -187,7 +187,18 @@ void main() {
     }
     expect(VideoDecoderMode.auto.hwdecValue(), 'auto');
     expect(VideoDecoderMode.auto.hwdecValue(isAndroidTv: true), 'mediacodec');
+    expect(VideoDecoderMode.auto.androidVoValue(), isNull);
+    expect(
+      VideoDecoderMode.auto.androidVoValue(isAndroidTv: true),
+      'mediacodec_embed',
+    );
+    expect(VideoDecoderMode.mediacodecEmbed.hwdecValue(), 'mediacodec');
+    expect(
+      VideoDecoderMode.mediacodecEmbed.androidVoValue(),
+      'mediacodec_embed',
+    );
     expect(VideoDecoderMode.mediacodec.hwdecValue(), 'mediacodec');
+    expect(VideoDecoderMode.mediacodec.androidVoValue(), 'gpu');
     expect(VideoDecoderMode.mediacodecCopy.hwdecValue(), 'mediacodec-copy');
     expect(VideoDecoderMode.software.hwdecValue(), 'no');
     expect(VideoDecoderMode.software.next, VideoDecoderMode.auto);

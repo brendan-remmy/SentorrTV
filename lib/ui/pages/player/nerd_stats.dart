@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +12,7 @@ import '../../../player/engine.dart';
 import '../../../settings/notifier.dart';
 import '../../../shared/persistence/app_paths.dart';
 import '../../components/confirm_dialog.dart';
+import '../../shared/android_tv.dart';
 import '../../shared/theme/theme.dart';
 import 'nerd_stats_controls.dart';
 import 'nerd_stats_rows.dart';
@@ -176,8 +178,18 @@ class _NerdStatsState extends ConsumerState<NerdStats> {
           ),
         );
     if (!mounted) return;
+    final needsReopen =
+        defaultTargetPlatform == TargetPlatform.android &&
+        (next.androidVoValue(isAndroidTv: isAndroidTvCached) ?? 'gpu') !=
+            (widget.engine.configuredVo ?? 'gpu');
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Video decoder: ${next.label}')),
+      SnackBar(
+        content: Text(
+          needsReopen
+              ? 'Video decoder: ${next.label} (reopen video to switch output)'
+              : 'Video decoder: ${next.label}',
+        ),
+      ),
     );
   }
 

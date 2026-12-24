@@ -121,6 +121,16 @@ class TorrentPlayback {
   Future<void> updateVideoDecoder(VideoDecoderMode mode) =>
       _adapter.updateVideoDecoder(mode);
 
+  /// Removes the download-ahead limit so an external player can keep reading
+  /// and seeking while the in-app player stays paused.
+  void prepareForExternalPlayer() {
+    if (_downloadAhead case final ahead?) {
+      ahead.setMinutes(0);
+    } else {
+      _session?.setDownloadAheadMinutes(0);
+    }
+  }
+
   final Player _player;
   final MediaKitTorrentAdapter _adapter;
   late final PlaybackSubtitles subtitles;

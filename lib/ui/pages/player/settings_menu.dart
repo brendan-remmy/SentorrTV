@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_kit/media_kit.dart';
@@ -7,6 +8,7 @@ import '../../../settings/models.dart';
 import '../../../settings/notifier.dart';
 import '../../components/buttons.dart';
 import '../../components/section_header.dart';
+import '../../shared/android_tv.dart';
 import '../../shared/external_player.dart';
 import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
@@ -310,8 +312,17 @@ class _SettingsMenuState extends ConsumerState<SettingsMenu> {
                     streaming: a.streaming.copyWith(videoDecoderMode: mode),
                   ),
                 );
+            final needsReopen =
+                defaultTargetPlatform == TargetPlatform.android &&
+                (mode.androidVoValue(isAndroidTv: isAndroidTvCached) ?? 'gpu') !=
+                    (widget.actions.engine.configuredVo ?? 'gpu');
             widget.actions.ui.flash(
-              PlayerFeedback(Icons.memory_rounded, label: mode.label),
+              PlayerFeedback(
+                Icons.memory_rounded,
+                label: needsReopen
+                    ? '${mode.label} · reopen video'
+                    : mode.label,
+              ),
             );
           },
         ),
@@ -320,6 +331,7 @@ class _SettingsMenuState extends ConsumerState<SettingsMenu> {
 
   Future<void> _openExternal(String url) async {
     final title = widget.actions.session.queue?.current.label;
+    widget.actions.engine.streaming.prepareForExternalPlayer();
     if (widget.player.state.playing) {
       await widget.player.pause();
     }

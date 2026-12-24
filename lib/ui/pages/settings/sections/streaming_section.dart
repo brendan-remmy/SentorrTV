@@ -95,8 +95,8 @@ class StreamingSection extends ConsumerWidget {
               icon: Icons.memory_rounded,
               title: 'Video decoder',
               subtitle:
-                  'Auto uses MediaCodec on Android TV. Switch to Software if '
-                  'video shows glitches or color bars',
+                  'Auto uses MediaCodec embed on Android TV to bypass GPU '
+                  'rendering glitches. Reopen video when switching output',
               keywords:
                   'hwdec mediacodec hardware software decoder glitch artifact tv',
               trailing: ChoiceField<VideoDecoderMode>(
