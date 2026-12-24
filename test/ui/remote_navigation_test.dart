@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentorr/ui/components/app_shell.dart';
 import 'package:sentorr/ui/components/buttons.dart';
+import 'package:sentorr/ui/components/inputs.dart';
 import 'package:sentorr/ui/components/interactive.dart';
 import 'package:sentorr/ui/pages/launch/launch_states.dart';
 import 'package:sentorr/ui/pages/player/seek_bar.dart';
@@ -184,5 +185,63 @@ void main() {
     await tester.pump();
     expect(cancelled, isTrue);
     expect(played, isFalse);
+  });
+
+  testWidgets('remote navigates past STextField until Select opens editing', (
+    tester,
+  ) async {
+    final fieldFocus = FocusNode();
+    addTearDown(fieldFocus.dispose);
+    var nextPressed = false;
+    String? submitted;
+
+    await tester.pumpWidget(
+      AdaptiveScope(
+        input: InputMode.remote,
+        child: MaterialApp(
+          theme: buildSentorrTheme(Brightness.dark),
+          home: Scaffold(
+            body: Column(
+              children: [
+                STextField(
+                  focusNode: fieldFocus,
+                  hint: 'Search',
+                  onSubmitted: (value) => submitted = value,
+                ),
+                const SizedBox(height: 16),
+                SButton.primary(
+                  label: 'Next item',
+                  onPressed: () => nextPressed = true,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    fieldFocus.requestFocus();
+    await tester.pump();
+    // Without pressing Select, TextField stays read-only and D-pad moves past.
+    expect(tester.widget<TextField>(find.byType(TextField)).readOnly, isTrue);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pump();
+    expect(nextPressed, isTrue);
+
+    // Move back up and press Select to open editing, then submit.
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pump();
+    expect(tester.widget<TextField>(find.byType(TextField)).readOnly, isFalse);
+
+    await tester.enterText(find.byType(TextField), 'Dune');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    expect(submitted, 'Dune');
+    expect(tester.widget<TextField>(find.byType(TextField)).readOnly, isTrue);
   });
 }
