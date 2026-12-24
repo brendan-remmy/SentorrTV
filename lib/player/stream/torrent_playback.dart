@@ -117,6 +117,10 @@ class TorrentPlayback {
     await _adapter.updateBuffers();
   }
 
+  /// Applies a video decoder mode change to the active libmpv player.
+  Future<void> updateVideoDecoder(VideoDecoderMode mode) =>
+      _adapter.updateVideoDecoder(mode);
+
   final Player _player;
   final MediaKitTorrentAdapter _adapter;
   late final PlaybackSubtitles subtitles;
@@ -187,6 +191,16 @@ class TorrentPlayback {
         _player.state.playlist.medias.isNotEmpty) {
       final uri = _player.state.playlist.medias.first.uri;
       if (Uri.tryParse(uri)?.scheme == 'file') return uri;
+    }
+    return null;
+  }
+
+  /// URI of the currently playing stream or local file, for external players.
+  String? get externalStreamUri {
+    if (_served case final served?) return served.uri.toString();
+    if (_player.state.playlist.medias.isNotEmpty) {
+      final uri = _player.state.playlist.medias.first.uri;
+      if (uri.isNotEmpty) return uri;
     }
     return null;
   }

@@ -165,4 +165,31 @@ void main() {
       StreamingSettings.defaultTorrentBudgetBytes,
     );
   });
+
+  test('video decoder mode defaults to auto, persists and cycles', () {
+    expect(
+      StreamingSettings.fromJson({}).videoDecoderMode,
+      VideoDecoderMode.auto,
+    );
+    expect(
+      StreamingSettings.fromJson({'videoDecoderMode': 'invalid'})
+          .videoDecoderMode,
+      VideoDecoderMode.auto,
+    );
+    for (final mode in VideoDecoderMode.values) {
+      final restored = StreamingSettings.fromJson(
+        const StreamingSettings()
+            .copyWith(videoDecoderMode: mode)
+            .copyWith(torrentBudgetBytes: 4096)
+            .toJson(),
+      );
+      expect(restored.videoDecoderMode, mode);
+    }
+    expect(VideoDecoderMode.auto.hwdecValue(), 'auto');
+    expect(VideoDecoderMode.auto.hwdecValue(isAndroidTv: true), 'mediacodec');
+    expect(VideoDecoderMode.mediacodec.hwdecValue(), 'mediacodec');
+    expect(VideoDecoderMode.mediacodecCopy.hwdecValue(), 'mediacodec-copy');
+    expect(VideoDecoderMode.software.hwdecValue(), 'no');
+    expect(VideoDecoderMode.software.next, VideoDecoderMode.auto);
+  });
 }

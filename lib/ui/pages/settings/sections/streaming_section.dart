@@ -92,6 +92,23 @@ class StreamingSection extends ConsumerWidget {
               ),
             ),
             SettingsTile(
+              icon: Icons.memory_rounded,
+              title: 'Video decoder',
+              subtitle:
+                  'Auto uses MediaCodec on Android TV. Switch to Software if '
+                  'video shows glitches or color bars',
+              keywords:
+                  'hwdec mediacodec hardware software decoder glitch artifact tv',
+              trailing: ChoiceField<VideoDecoderMode>(
+                value: s.videoDecoderMode,
+                options: VideoDecoderMode.values,
+                labelOf: (mode) => mode.label,
+                semanticLabel: 'Video decoder',
+                onChanged: (mode) =>
+                    edit((s) => s.copyWith(videoDecoderMode: mode)),
+              ),
+            ),
+            SettingsTile(
               icon: Icons.pause_circle_outline_rounded,
               title: 'Pause when leaving the app',
               subtitle:

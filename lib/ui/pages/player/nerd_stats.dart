@@ -165,6 +165,22 @@ class _NerdStatsState extends ConsumerState<NerdStats> {
         .showSnackBar(const SnackBar(content: Text('Stats copied')));
   }
 
+  Future<void> _cycleDecoder() async {
+    final current = ref.read(settingsProvider).streaming.videoDecoderMode;
+    final next = current.next;
+    await ref
+        .read(settingsProvider.notifier)
+        .update(
+          (a) => a.copyWith(
+            streaming: a.streaming.copyWith(videoDecoderMode: next),
+          ),
+        );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Video decoder: ${next.label}')),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => SafeArea(
     child: LayoutBuilder(
@@ -231,6 +247,12 @@ class _NerdStatsState extends ConsumerState<NerdStats> {
                     ),
                   ),
                   if (recording != null) RecordingBadge(recording: recording),
+                  StatsIconButton(
+                    tooltip:
+                        'Switch video decoder (${ref.watch(settingsProvider.select((s) => s.streaming.videoDecoderMode)).label})',
+                    icon: Icons.memory_rounded,
+                    onPressed: _cycleDecoder,
+                  ),
                   StatsIconButton(
                     tooltip: recordingLive ? 'Stop recording' : 'Record stats',
                     icon: recordingLive

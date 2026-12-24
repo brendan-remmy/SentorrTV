@@ -3,8 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_kit/media_kit.dart';
 
 import '../../../player/sleep_timer.dart';
+import '../../../settings/models.dart';
+import '../../../settings/notifier.dart';
 import '../../components/buttons.dart';
 import '../../components/section_header.dart';
+import '../../shared/external_player.dart';
 import '../../shared/layout/adaptive.dart';
 import '../../shared/theme/theme.dart';
 import 'menu_rows.dart';
@@ -93,6 +96,7 @@ class _SettingsMenuState extends ConsumerState<SettingsMenu> {
                             selectedTrack,
                           ),
                           PlayerSettingsPage.sleep => _sleep(),
+                          PlayerSettingsPage.decoder => _decoder(),
                         },
                       ),
                     ),
@@ -113,6 +117,12 @@ class _SettingsMenuState extends ConsumerState<SettingsMenu> {
     final count = subs.length + captions.files.where((f) => !f.failed).length;
     final available = subs.isNotEmpty || captions.files.isNotEmpty;
     final timer = ref.watch(sleepTimerProvider);
+    final decoder = ref.watch(
+      settingsProvider.select((s) => s.streaming.videoDecoderMode),
+    );
+    final externalUri = supportsExternalPlayer
+        ? widget.actions.engine.streaming.externalStreamUri
+        : null;
     return [
       PlayerMenuRow(
         icon: Icons.speed_rounded,
@@ -160,6 +170,19 @@ class _SettingsMenuState extends ConsumerState<SettingsMenu> {
         chevron: true,
         onTap: () => _go(PlayerSettingsPage.sleep),
       ),
+      PlayerMenuRow(
+        icon: Icons.memory_rounded,
+        label: 'Video decoder',
+        value: decoder.label,
+        chevron: true,
+        onTap: () => _go(PlayerSettingsPage.decoder),
+      ),
+      if (externalUri != null)
+        PlayerMenuRow(
+          icon: Icons.open_in_new_rounded,
+          label: 'Open in external player',
+          onTap: () => _openExternal(externalUri),
+        ),
       ScreenshotAction(player: widget.player, actions: widget.actions),
       PlayerMenuRow(
         icon: Icons.analytics_outlined,
@@ -264,6 +287,44 @@ class _SettingsMenuState extends ConsumerState<SettingsMenu> {
         onTap: notifier.endOfItem,
       ),
     ];
+  }
+
+  List<Widget> _decoder() {
+    final current = ref.watch(
+      settingsProvider.select((s) => s.streaming.videoDecoderMode),
+    );
+    return [
+      PlayerMenuHeader(
+        title: 'Video decoder',
+        onBack: () => _go(PlayerSettingsPage.root),
+      ),
+      for (final mode in VideoDecoderMode.values)
+        PlayerMenuRow(
+          label: mode.label,
+          selected: current == mode,
+          onTap: () {
+            ref
+                .read(settingsProvider.notifier)
+                .update(
+                  (a) => a.copyWith(
+                    streaming: a.streaming.copyWith(videoDecoderMode: mode),
+                  ),
+                );
+            widget.actions.ui.flash(
+              PlayerFeedback(Icons.memory_rounded, label: mode.label),
+            );
+          },
+        ),
+    ];
+  }
+
+  Future<void> _openExternal(String url) async {
+    final title = widget.actions.session.queue?.current.label;
+    if (widget.player.state.playing) {
+      await widget.player.pause();
+    }
+    widget.actions.ui.closePanel();
+    await openInExternalPlayer(url, title: title);
   }
 }
 
