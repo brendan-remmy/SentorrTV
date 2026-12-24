@@ -55,6 +55,11 @@ class PlayerShortcuts extends StatelessWidget {
           key == LogicalKeyboardKey.arrowRight ||
           key == LogicalKeyboardKey.arrowUp ||
           key == LogicalKeyboardKey.arrowDown) {
+        if (FocusManager.instance.primaryFocus == focusNode) {
+          // Step from the full-screen shortcut container onto a real control.
+          focusNode.nextFocus();
+          return KeyEventResult.handled;
+        }
         return KeyEventResult.ignored;
       }
       if ((key == LogicalKeyboardKey.select ||

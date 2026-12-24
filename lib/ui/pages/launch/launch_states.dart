@@ -210,7 +210,11 @@ class LaunchActions extends StatelessWidget {
     spacing: Space.s8,
     runSpacing: Space.s8,
     children: [
-      SButton.ghost(label: 'Cancel', onPressed: onCancel),
+      SButton.ghost(
+        label: 'Cancel',
+        autofocus: primary == null,
+        onPressed: onCancel,
+      ),
       ?secondary,
       ?primary,
     ],

@@ -123,7 +123,8 @@ class AppShell extends ConsumerWidget {
         current == AppDestination.home;
     // Desktop inputs (Escape, mouse back, a trackpad swipe) arrive as the
     // same pop as Android's Back, so the PopScope below decides for all.
-    final body = BackGesture(enabled: !canPop && !playing, child: content);
+    // BackGesture wraps both SideNav and the page content so directional
+    // focus (TV D-pad) can move freely between the sidebar and the page.
     return PopScope(
       canPop: canPop,
       onPopInvokedWithResult: (didPop, _) {
@@ -135,56 +136,62 @@ class AppShell extends ConsumerWidget {
         }
       },
       child: Scaffold(
-        body: ResponsiveBuilder(
-          builder: (context, layout) {
-            if (layout.compact) {
-              return Column(
-                children: [
-                  // Pages always sit on surface, as on the wider panel layout.
-                  Expanded(
-                    child: ColoredBox(
-                      color: context.colors.surface,
-                      child: SafeArea(bottom: false, child: body),
+        body: BackGesture(
+          enabled: !canPop && !playing,
+          child: ResponsiveBuilder(
+            builder: (context, layout) {
+              if (layout.compact) {
+                return Column(
+                  children: [
+                    // Pages always sit on surface, as on the wider panel layout.
+                    Expanded(
+                      child: ColoredBox(
+                        color: context.colors.surface,
+                        child: SafeArea(bottom: false, child: content),
+                      ),
                     ),
-                  ),
-                  // The keyboard needs the room; the bar returns with it.
-                  if (!keyboard) BottomNavBar(current: current, onSelect: go),
-                ],
-              );
-            }
-            return SafeArea(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SideNav(current: current, onSelect: go),
-                  // Pages sit on a panel above the canvas the nav shares.
-                  Expanded(
-                    // A phone on its side keeps every row for the page.
-                    child: layout.phoneLandscape
-                        ? ColoredBox(color: context.colors.surface, child: body)
-                        : Padding(
-                            padding: const EdgeInsets.fromLTRB(
-                              0,
-                              Space.s8,
-                              Space.s8,
-                              Space.s8,
-                            ),
-                            child: DepthBox(
-                              style: context.depth.of(SurfaceDepth.panel),
-                              radius: Radii.panel,
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(
-                                  Radii.panel,
+                    // The keyboard needs the room; the bar returns with it.
+                    if (!keyboard) BottomNavBar(current: current, onSelect: go),
+                  ],
+                );
+              }
+              return SafeArea(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SideNav(current: current, onSelect: go),
+                    // Pages sit on a panel above the canvas the nav shares.
+                    Expanded(
+                      // A phone on its side keeps every row for the page.
+                      child: layout.phoneLandscape
+                          ? ColoredBox(
+                              color: context.colors.surface,
+                              child: content,
+                            )
+                          : Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                0,
+                                Space.s8,
+                                Space.s8,
+                                Space.s8,
+                              ),
+                              child: DepthBox(
+                                style: context.depth.of(SurfaceDepth.panel),
+                                radius: Radii.panel,
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(
+                                    Radii.panel,
+                                  ),
+                                  child: content,
                                 ),
-                                child: body,
                               ),
                             ),
-                          ),
-                  ),
-                ],
-              ),
-            );
-          },
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
         ),
       ),
     );

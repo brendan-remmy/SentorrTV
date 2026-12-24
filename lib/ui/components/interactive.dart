@@ -44,6 +44,7 @@ class Interactive extends StatefulWidget {
     this.button = true,
     this.focusColor,
     this.excludeChildSemantics = true,
+    this.autofocus = false,
   });
 
   final Widget Function(BuildContext context, InteractionState state) builder;
@@ -52,6 +53,7 @@ class Interactive extends StatefulWidget {
   final String? semanticLabel;
   final bool? selected;
   final bool button;
+  final bool autofocus;
 
   /// Overlay contexts (player) supply their own focus role.
   final Color? focusColor;
@@ -86,6 +88,7 @@ class _InteractiveState extends State<Interactive> {
       label: widget.semanticLabel,
       child: FocusableActionDetector(
         enabled: _enabled,
+        autofocus: widget.autofocus,
         mouseCursor: _enabled
             ? SystemMouseCursors.click
             : SystemMouseCursors.basic,

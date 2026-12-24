@@ -17,6 +17,7 @@ class SButton extends StatelessWidget {
     this.loading = false,
     this.labelContent,
     this.progress,
+    this.autofocus = false,
   });
 
   const SButton.primary({
@@ -27,6 +28,7 @@ class SButton extends StatelessWidget {
     this.loading = false,
     this.labelContent,
     this.progress,
+    this.autofocus = false,
   }) : variant = ButtonVariant.primary,
        leading = null;
 
@@ -38,6 +40,7 @@ class SButton extends StatelessWidget {
     this.loading = false,
     this.labelContent,
     this.progress,
+    this.autofocus = false,
   }) : variant = ButtonVariant.ghost,
        leading = null;
 
@@ -49,6 +52,7 @@ class SButton extends StatelessWidget {
     this.loading = false,
     this.labelContent,
     this.progress,
+    this.autofocus = false,
   }) : variant = ButtonVariant.destructive,
        leading = null;
 
@@ -56,6 +60,7 @@ class SButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final ButtonVariant variant;
   final IconData? icon;
+  final bool autofocus;
 
   /// Drawn in place of [icon], e.g. a progress ring; sized as an icon.
   final Widget? leading;
@@ -76,6 +81,7 @@ class SButton extends StatelessWidget {
     return Interactive(
       // Loading keeps the context but blocks duplicate activation.
       onTap: loading ? null : onPressed,
+      autofocus: autofocus,
       semanticLabel: loading ? '$label, busy' : label,
       builder: (context, s) {
         final disabled = !s.enabled && !loading;

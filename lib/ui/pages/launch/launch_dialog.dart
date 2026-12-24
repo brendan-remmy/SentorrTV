@@ -134,7 +134,8 @@ class _LaunchDialogState extends ConsumerState<LaunchDialog>
       onPointerDown: (_) => _interrupt(),
       onPointerSignal: (_) => _interrupt(),
       child: Focus(
-        autofocus: true,
+        canRequestFocus: false,
+        skipTraversal: true,
         onKeyEvent: (_, _) {
           _interrupt();
           return KeyEventResult.ignored;
@@ -307,6 +308,7 @@ class _LaunchDialogState extends ConsumerState<LaunchDialog>
     return SButton.primary(
       label: label,
       icon: Icons.play_arrow_rounded,
+      autofocus: true,
       onPressed: _selected == null ? null : _play,
     );
   }
