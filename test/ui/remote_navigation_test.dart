@@ -187,11 +187,18 @@ void main() {
     expect(played, isFalse);
   });
 
-  testWidgets('remote navigates past STextField until Select opens editing', (
+  testWidgets('remote navigates past STextField and types with TV keyboard', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(1280, 720);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     final fieldFocus = FocusNode();
+    final controller = TextEditingController();
     addTearDown(fieldFocus.dispose);
+    addTearDown(controller.dispose);
     var nextPressed = false;
     String? submitted;
 
@@ -204,8 +211,10 @@ void main() {
             body: Column(
               children: [
                 STextField(
+                  controller: controller,
                   focusNode: fieldFocus,
                   hint: 'Search',
+                  textInputAction: TextInputAction.search,
                   onSubmitted: (value) => submitted = value,
                 ),
                 const SizedBox(height: 16),
@@ -231,17 +240,27 @@ void main() {
     await tester.pump();
     expect(nextPressed, isTrue);
 
-    // Move back up and press Select to open editing, then submit.
+    // Move back up and press Select to open the built-in TV keyboard.
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.select);
-    await tester.pump();
-    expect(tester.widget<TextField>(find.byType(TextField)).readOnly, isFalse);
+    await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(TextField), 'Dune');
-    await tester.testTextInput.receiveAction(TextInputAction.done);
+    // First key ('q') is autofocused; Select types 'q', Right+Select types 'w'.
+    expect(find.text('q'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
     await tester.pump();
-    expect(submitted, 'Dune');
-    expect(tester.widget<TextField>(find.byType(TextField)).readOnly, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pump();
+    expect(find.text('qw|'), findsOneWidget);
+
+    // Submit with Search button and verify focus returns to STextField.
+    await tester.tap(find.text('Search').last);
+    await tester.pumpAndSettle();
+    expect(controller.text, 'qw');
+    expect(submitted, 'qw');
+    expect(fieldFocus.hasFocus, isTrue);
   });
 }
