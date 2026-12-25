@@ -82,66 +82,71 @@ class FeaturedHero extends StatelessWidget {
           ),
         );
         // The artwork opens the title too, as a poster does; the actions
-        // inside keep their own taps.
+        // inside keep their own taps. On TV remotes, focus goes directly to
+        // the Play/Resume and Details buttons inside rather than trapping on
+        // the outer backdrop box.
+        final remote = context.input == InputMode.remote;
+        Widget buildHero() => HeroFrame(
+          banner: banner,
+          background: Stack(
+            fit: StackFit.expand,
+            children: [
+              artwork,
+              const ArtworkFade(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                stops: [0.25, 1],
+              ),
+              if (wide)
+                const ArtworkFade(
+                  begin: Alignment.centerRight,
+                  end: Alignment.centerLeft,
+                  stops: [0.35, 1],
+                ),
+            ],
+          ),
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              pad,
+              banner
+                  ? pad
+                  : HeroFrame.topPad(context, box.maxWidth, leading: false),
+              pad,
+              pad,
+            ),
+            child: ImageOverlayContext(
+              child: pagerBelow
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        copy,
+                        if (pager != null) ...[
+                          const SizedBox(height: Space.s16),
+                          Center(child: pager),
+                        ],
+                      ],
+                    )
+                  : Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Expanded(child: copy),
+                        if (pager != null) ...[
+                          const SizedBox(width: Space.s16),
+                          pager!,
+                        ],
+                      ],
+                    ),
+            ),
+          ),
+        );
+        if (remote) return buildHero();
         return Interactive(
           onTap: onDetails,
           semanticLabel: 'Details for $title',
           excludeChildSemantics: false,
           borderRadius: Radii.card,
-          builder: (context, _) => HeroFrame(
-            banner: banner,
-            background: Stack(
-              fit: StackFit.expand,
-              children: [
-                artwork,
-                const ArtworkFade(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  stops: [0.25, 1],
-                ),
-                if (wide)
-                  const ArtworkFade(
-                    begin: Alignment.centerRight,
-                    end: Alignment.centerLeft,
-                    stops: [0.35, 1],
-                  ),
-              ],
-            ),
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(
-                pad,
-                banner
-                    ? pad
-                    : HeroFrame.topPad(context, box.maxWidth, leading: false),
-                pad,
-                pad,
-              ),
-              child: ImageOverlayContext(
-                child: pagerBelow
-                    ? Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          copy,
-                          if (pager != null) ...[
-                            const SizedBox(height: Space.s16),
-                            Center(child: pager),
-                          ],
-                        ],
-                      )
-                    : Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Expanded(child: copy),
-                          if (pager != null) ...[
-                            const SizedBox(width: Space.s16),
-                            pager!,
-                          ],
-                        ],
-                      ),
-              ),
-            ),
-          ),
+          builder: (context, _) => buildHero(),
         );
       },
     );
@@ -170,7 +175,7 @@ class _Copy extends StatelessWidget {
   /// A phone banner: badge, title and actions only.
   final bool banner;
 
-  List<Widget> _parts(SentorrType type) => [
+  List<Widget> _parts(BuildContext context, SentorrType type) => [
     if (hero.badge != null)
       Padding(
         padding: const EdgeInsets.only(bottom: Space.s12),
@@ -232,6 +237,12 @@ class _Copy extends StatelessWidget {
                 icon: Icons.play_arrow_rounded,
                 onPressed: hero.onPlay,
               ),
+          if (context.input == InputMode.remote && hero.onDetails != null)
+            SButton(
+              label: 'Details',
+              icon: Icons.info_outline_rounded,
+              onPressed: hero.onDetails,
+            ),
         ],
       ),
     ),
@@ -248,7 +259,7 @@ class _Copy extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            for (final (i, part) in _parts(type).indexed)
+            for (final (i, part) in _parts(context, type).indexed)
               Reveal(
                 delay: Duration(milliseconds: 70 * i),
                 child: part,

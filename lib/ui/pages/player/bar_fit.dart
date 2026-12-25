@@ -5,6 +5,9 @@ import '../../shared/theme/theme.dart';
 enum BarControl {
   /// Phones only, where turning the picture matters most.
   rotate,
+
+  /// TV remotes: cycles Original, Zoom, and Fit to screen.
+  aspectRatio,
   fullscreen,
   settings,
 

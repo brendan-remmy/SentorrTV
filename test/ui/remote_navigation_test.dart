@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sentorr/torrents/models.dart';
+import 'package:sentorr/torrents/resolution_models.dart';
 import 'package:sentorr/ui/components/app_shell.dart';
 import 'package:sentorr/ui/components/buttons.dart';
 import 'package:sentorr/ui/components/inputs.dart';
 import 'package:sentorr/ui/components/interactive.dart';
+import 'package:sentorr/ui/pages/home/featured_hero.dart';
 import 'package:sentorr/ui/pages/launch/launch_states.dart';
 import 'package:sentorr/ui/pages/player/bar_visibility.dart';
 import 'package:sentorr/ui/pages/player/menu_rows.dart';
@@ -13,7 +16,9 @@ import 'package:sentorr/ui/pages/player/player_actions.dart';
 import 'package:sentorr/ui/pages/player/player_input.dart';
 import 'package:sentorr/ui/pages/player/player_ui.dart';
 import 'package:sentorr/ui/pages/player/seek_bar.dart';
+import 'package:sentorr/ui/pages/torrent_picker/torrent_picker.dart';
 import 'package:sentorr/ui/shared/layout/adaptive.dart';
+import 'package:sentorr/ui/shared/screen_rotation.dart';
 import 'package:sentorr/ui/shared/theme/theme.dart';
 
 void main() {
@@ -457,6 +462,173 @@ void main() {
       expect(chosenDecoder, isTrue);
     },
   );
+
+  testWidgets('remote focuses FeaturedHero Play/Resume and Details buttons', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 720);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    var played = false;
+    var openedDetails = false;
+    var rotationSupported = true;
+
+    await tester.pumpWidget(
+      AdaptiveScope(
+        input: InputMode.remote,
+        child: MaterialApp(
+          theme: buildSentorrTheme(Brightness.dark),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) {
+                rotationSupported = ScreenRotation.supported(context);
+                return FeaturedHero(
+                  title: 'Avengers: Doomsday',
+                  facts: const [],
+                  synopsis: 'Synopsis',
+                  artwork: const ColoredBox(color: Colors.black),
+                  playLabel: 'Resume',
+                  onPlay: () => played = true,
+                  onDetails: () => openedDetails = true,
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(rotationSupported, isFalse);
+
+    Focus.of(tester.element(find.text('Resume'))).requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pump();
+    expect(played, isTrue);
+    expect(openedDetails, isFalse);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pump();
+    expect(openedDetails, isTrue);
+    await tester.pump(const Duration(milliseconds: 200));
+  });
+
+  testWidgets(
+    'remote jumps Right from TorrentPicker to Play and Left from Cancel back',
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 720);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final pickerKey = GlobalKey<TorrentPickerState>();
+      final cancelFocus = FocusNode();
+      final playFocus = FocusNode();
+      addTearDown(cancelFocus.dispose);
+      addTearDown(playFocus.dispose);
+
+      TorrentCandidate candidate(int i) => TorrentCandidate(
+        release: TorrentRelease(
+          source: TorrentSourceId.pirateBay,
+          name: 'Movie.2026.1080p.Release.$i',
+          infoHash: i.toRadixString(16).padLeft(40, '0'),
+          magnet: Uri.parse(
+            'magnet:?xt=urn:btih:${i.toRadixString(16).padLeft(40, '0')}',
+          ),
+          sizeBytes: 2 * 1024 * 1024 * 1024,
+          seeders: 100 - i,
+        ),
+        score: 100 - i.toDouble(),
+        qualityScore: 50,
+        availabilityScore: 30,
+        sizeScore: 20,
+        requiresFileSelection: false,
+      );
+
+      final candidates = [for (var i = 0; i < 10; i++) candidate(i)];
+      var played = false;
+
+      await tester.pumpWidget(
+        ProviderScope(
+          child: AdaptiveScope(
+            input: InputMode.remote,
+            child: MaterialApp(
+              theme: buildSentorrTheme(Brightness.dark),
+              home: Scaffold(
+                body: Column(
+                  children: [
+                    Expanded(
+                      child: TorrentPicker(
+                        key: pickerKey,
+                        candidates: candidates,
+                        selected: candidates.first,
+                        onSelected: (_) {},
+                        onJumpToActions: playFocus.requestFocus,
+                      ),
+                    ),
+                    LaunchActions(
+                      onCancel: () {},
+                      cancelFocusNode: cancelFocus,
+                      primaryFocusNode: playFocus,
+                      onCancelLeft: () =>
+                          pickerKey.currentState?.focusVisibleTorrent(),
+                      primary: SButton.primary(
+                        label: 'Play',
+                        focusNode: playFocus,
+                        onPressed: () => played = true,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Focus the second torrent row, then press Right to jump straight to Play.
+      Focus.of(tester.element(find.text('Movie.2026.1080p.Release.1')))
+          .requestFocus();
+      await tester.pump();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      expect(playFocus.hasFocus, isTrue);
+
+      // Left moves to Cancel; Left again jumps back to the second torrent row!
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pump();
+      expect(cancelFocus.hasFocus, isTrue);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pump();
+      expect(cancelFocus.hasFocus, isFalse);
+
+      // Right again -> Play -> Select plays!
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(played, isTrue);
+    },
+  );
+
+  test('VideoAspectMode cycles Original, Zoom, and Fit to screen', () {
+    final ui = PlayerUi();
+    addTearDown(ui.dispose);
+    expect(ui.aspectMode, VideoAspectMode.original);
+    expect(ui.aspectMode.boxFit, BoxFit.contain);
+    expect(ui.cycleAspectMode(), VideoAspectMode.zoom);
+    expect(ui.aspectMode.boxFit, BoxFit.cover);
+    expect(ui.cycleAspectMode(), VideoAspectMode.stretch);
+    expect(ui.aspectMode.boxFit, BoxFit.fill);
+    expect(ui.cycleAspectMode(), VideoAspectMode.original);
+  });
 }
 
 class _StubPlayerActions implements PlayerActions {

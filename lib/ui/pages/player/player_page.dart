@@ -47,6 +47,8 @@ class PlayerPage extends ConsumerStatefulWidget {
 class _PlayerPageState extends ConsumerState<PlayerPage> {
   final _ui = PlayerUi();
   final _focus = FocusNode(debugLabel: 'Player');
+  final _videoKey = GlobalKey<VideoState>();
+  VideoAspectMode _appliedAspect = VideoAspectMode.original;
   final _subscriptions = <StreamSubscription<Object?>>[];
   late final PlaybackEngine _engine = ref.read(playbackEngineProvider);
   late final _actions = PlayerActions(
@@ -99,7 +101,14 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
           .where((active) => !active)
           .listen((_) => _awaitPipOutcome()),
     ]);
+    _ui.addListener(_syncAspectMode);
     _ui.wake();
+  }
+
+  void _syncAspectMode() {
+    if (_ui.aspectMode == _appliedAspect) return;
+    _appliedAspect = _ui.aspectMode;
+    _videoKey.currentState?.update(fit: _appliedAspect.boxFit);
   }
 
   /// The window closing is either the viewer expanding it, which brings the
@@ -223,6 +232,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
       s.cancel();
     }
     _focus.dispose();
+    _ui.removeListener(_syncAspectMode);
     _ui.dispose();
     super.dispose();
   }
@@ -268,7 +278,9 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
     final p = _engine.player;
 
     final video = Video(
+      key: _videoKey,
       controller: _engine.video,
+      fit: _ui.aspectMode.boxFit,
       controls: NoVideoControls,
       // Sentorr owns focus pausing, including inactive and pop-out behavior.
       pauseUponEnteringBackgroundMode: false,
