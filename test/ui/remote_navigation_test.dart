@@ -7,6 +7,11 @@ import 'package:sentorr/ui/components/buttons.dart';
 import 'package:sentorr/ui/components/inputs.dart';
 import 'package:sentorr/ui/components/interactive.dart';
 import 'package:sentorr/ui/pages/launch/launch_states.dart';
+import 'package:sentorr/ui/pages/player/bar_visibility.dart';
+import 'package:sentorr/ui/pages/player/menu_rows.dart';
+import 'package:sentorr/ui/pages/player/player_actions.dart';
+import 'package:sentorr/ui/pages/player/player_input.dart';
+import 'package:sentorr/ui/pages/player/player_ui.dart';
 import 'package:sentorr/ui/pages/player/seek_bar.dart';
 import 'package:sentorr/ui/shared/layout/adaptive.dart';
 import 'package:sentorr/ui/shared/theme/theme.dart';
@@ -133,59 +138,60 @@ void main() {
     expect(find.text('Search page'), findsOneWidget);
   });
 
-  testWidgets('remote navigates launch dialog actions when key listener wraps', (
-    tester,
-  ) async {
-    var interrupted = false;
-    var cancelled = false;
-    var played = false;
-    await tester.pumpWidget(
-      AdaptiveScope(
-        input: InputMode.remote,
-        child: MaterialApp(
-          theme: buildSentorrTheme(Brightness.dark),
-          home: Scaffold(
-            body: Center(
-              child: Focus(
-                canRequestFocus: false,
-                skipTraversal: true,
-                onKeyEvent: (_, _) {
-                  interrupted = true;
-                  return KeyEventResult.ignored;
-                },
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    SButton.ghost(label: 'Show more', onPressed: () {}),
-                    const SizedBox(height: 16),
-                    LaunchActions(
-                      onCancel: () => cancelled = true,
-                      primary: SButton.primary(
-                        label: 'Play',
-                        autofocus: true,
-                        onPressed: () => played = true,
+  testWidgets(
+    'remote navigates launch dialog actions when key listener wraps',
+    (tester) async {
+      var interrupted = false;
+      var cancelled = false;
+      var played = false;
+      await tester.pumpWidget(
+        AdaptiveScope(
+          input: InputMode.remote,
+          child: MaterialApp(
+            theme: buildSentorrTheme(Brightness.dark),
+            home: Scaffold(
+              body: Center(
+                child: Focus(
+                  canRequestFocus: false,
+                  skipTraversal: true,
+                  onKeyEvent: (_, _) {
+                    interrupted = true;
+                    return KeyEventResult.ignored;
+                  },
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SButton.ghost(label: 'Show more', onPressed: () {}),
+                      const SizedBox(height: 16),
+                      LaunchActions(
+                        onCancel: () => cancelled = true,
+                        primary: SButton.primary(
+                          label: 'Play',
+                          autofocus: true,
+                          onPressed: () => played = true,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
         ),
-      ),
-    );
-    await tester.pump();
+      );
+      await tester.pump();
 
-    // Left moves from Play to Cancel and triggers the outer key listener.
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
-    await tester.pump();
-    expect(interrupted, isTrue);
+      // Left moves from Play to Cancel and triggers the outer key listener.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pump();
+      expect(interrupted, isTrue);
 
-    await tester.sendKeyEvent(LogicalKeyboardKey.select);
-    await tester.pump();
-    expect(cancelled, isTrue);
-    expect(played, isFalse);
-  });
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pump();
+      expect(cancelled, isTrue);
+      expect(played, isFalse);
+    },
+  );
 
   testWidgets('remote navigates past STextField and types with TV keyboard', (
     tester,
@@ -263,4 +269,202 @@ void main() {
     expect(submitted, 'qw');
     expect(fieldFocus.hasFocus, isTrue);
   });
+
+  testWidgets(
+    'remote navigates across all player bars and open menus at 962x541',
+    (tester) async {
+      tester.view.physicalSize = const Size(962, 541);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final playerFocus = FocusNode(debugLabel: 'Player');
+      final ui = PlayerUi();
+      addTearDown(playerFocus.dispose);
+      addTearDown(ui.dispose);
+
+      // PlayerShortcuts only calls ui.wake() during arrow traversal.
+      final actions = _StubPlayerActions(ui);
+      var closed = false;
+      var toggledPlay = false;
+      var openedSettings = false;
+      var chosenDecoder = false;
+
+      await tester.pumpWidget(
+        AdaptiveScope(
+          input: InputMode.remote,
+          child: MaterialApp(
+            theme: buildSentorrTheme(Brightness.dark),
+            home: Scaffold(
+              body: PlayerUiScope(
+                ui: ui,
+                child: ListenableBuilder(
+                  listenable: ui,
+                  builder: (context, _) => PlayerShortcuts(
+                    actions: actions,
+                    focusNode: playerFocus,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Positioned(
+                          left: 16,
+                          right: 16,
+                          top: 16,
+                          child: BarVisibility(
+                            visible: ui.controlsVisible,
+                            duration: Duration.zero,
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                SIconButton(
+                                  icon: Icons.keyboard_arrow_down_rounded,
+                                  tooltip: 'Minimize',
+                                  onPressed: () {},
+                                ),
+                                const SizedBox(width: 16),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      const Text('Movie · 2026'),
+                                      Interactive(
+                                        onTap: () {},
+                                        semanticLabel: 'Avengers: Doomsday',
+                                        builder: (_, _) =>
+                                            const Text('Avengers: Doomsday'),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                SIconButton(
+                                  icon: Icons.download_rounded,
+                                  tooltip: 'Download',
+                                  onPressed: () {},
+                                ),
+                                const SizedBox(width: 8),
+                                SIconButton(
+                                  icon: Icons.close_rounded,
+                                  tooltip: 'Close',
+                                  onPressed: () => closed = true,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          left: 16,
+                          right: 16,
+                          bottom: 8,
+                          child: BarVisibility(
+                            visible: ui.controlsVisible,
+                            duration: Duration.zero,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                SeekBar(
+                                  position: const Duration(seconds: 30),
+                                  duration: const Duration(minutes: 120),
+                                  downloaded: const [],
+                                  onSeek: (_) {},
+                                ),
+                                Row(
+                                  children: [
+                                    SIconButton(
+                                      icon: Icons.play_arrow_rounded,
+                                      tooltip: 'Play',
+                                      onPressed: () => toggledPlay = true,
+                                    ),
+                                    const Spacer(),
+                                    SIconButton(
+                                      icon: Icons.settings_outlined,
+                                      tooltip: 'Settings',
+                                      onPressed: () {
+                                        openedSettings = true;
+                                        ui.toggle(PlayerPanel.settings);
+                                      },
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        if (ui.panel == PlayerPanel.settings)
+                          Positioned(
+                            right: 16,
+                            bottom: 80,
+                            width: 300,
+                            child: PlayerMenuSurface(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  PlayerMenuRow(
+                                    label: 'Video decoder',
+                                    onTap: () => chosenDecoder = true,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      // 1. First arrow steps from PlayerShortcuts onto Minimize.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+
+      // 2. Right -> Title -> Right -> Download -> Right -> Close (top-right!).
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pump();
+      expect(closed, isTrue);
+
+      // 3. Down from Close -> SeekBar -> Down -> Settings (bottom-right),
+      //    Left -> Play (bottom-left).
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pump();
+      expect(toggledPlay, isTrue);
+
+      // 4. Right -> Settings -> Select opens PlayerMenuSurface and auto-focuses it.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pumpAndSettle();
+      expect(openedSettings, isTrue);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pump();
+      expect(chosenDecoder, isTrue);
+    },
+  );
+}
+
+class _StubPlayerActions implements PlayerActions {
+  _StubPlayerActions(this.ui);
+
+  @override
+  final PlayerUi ui;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
 }

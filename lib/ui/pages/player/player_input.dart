@@ -19,20 +19,33 @@ class PlayerShortcuts extends StatelessWidget {
     super.key,
     required this.actions,
     required this.focusNode,
+    this.enabled = true,
     required this.child,
   });
 
   final PlayerActions actions;
   final FocusNode focusNode;
+  final bool enabled;
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => Focus(
-    focusNode: focusNode,
-    autofocus: true,
-    onKeyEvent: (node, event) => _handle(node.context!, event),
-    child: child,
-  );
+  Widget build(BuildContext context) {
+    if (!enabled) return child;
+    return FocusScope(
+      child: Focus(
+        focusNode: focusNode,
+        autofocus: true,
+        skipTraversal: true,
+        onKeyEvent: (node, event) => _handle(node.context!, event),
+        child: child,
+      ),
+    );
+  }
+
+  void _focusFirstControl() {
+    final target = focusNode.traversalDescendants.firstOrNull;
+    target?.requestFocus();
+  }
 
   KeyEventResult _handle(BuildContext context, KeyEvent event) {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
@@ -47,17 +60,28 @@ class PlayerShortcuts extends StatelessWidget {
     final a = actions;
     final key = event.logicalKey;
     final shift = HardwareKeyboard.instance.isShiftPressed;
+    final wasVisible = a.ui.controlsVisible;
     a.ui.wake();
     if (context.input == InputMode.remote) {
+      final primary = FocusManager.instance.primaryFocus;
+      final onContainer =
+          primary == null ||
+          primary == focusNode ||
+          !primary.ancestors.contains(focusNode);
       // The D-pad navigates visible controls and menus. Seeking and volume
       // shortcuts belong to a keyboard, where arrows are not navigation.
       if (key == LogicalKeyboardKey.arrowLeft ||
           key == LogicalKeyboardKey.arrowRight ||
           key == LogicalKeyboardKey.arrowUp ||
           key == LogicalKeyboardKey.arrowDown) {
-        if (FocusManager.instance.primaryFocus == focusNode) {
-          // Step from the full-screen shortcut container onto a real control.
-          focusNode.nextFocus();
+        if (onContainer || !wasVisible) {
+          if (wasVisible) {
+            _focusFirstControl();
+          } else {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (focusNode.context != null) _focusFirstControl();
+            });
+          }
           return KeyEventResult.handled;
         }
         return KeyEventResult.ignored;
@@ -65,7 +89,7 @@ class PlayerShortcuts extends StatelessWidget {
       if ((key == LogicalKeyboardKey.select ||
               key == LogicalKeyboardKey.enter ||
               key == LogicalKeyboardKey.gameButtonA) &&
-          FocusManager.instance.primaryFocus == focusNode) {
+          onContainer) {
         if (event is! KeyRepeatEvent) a.togglePlay();
         return KeyEventResult.handled;
       }
