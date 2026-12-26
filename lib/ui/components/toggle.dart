@@ -61,11 +61,18 @@ class SToggle extends StatelessWidget {
                   curve: Curves.easeOut,
                   left: value ? _width - _thumb - 3 : 3,
                   child: value
-                      ? Container(
+                      ? AnimatedContainer(
+                          duration: Motion.hover,
                           width: _thumb,
                           height: _thumb,
                           decoration: BoxDecoration(
-                            color: c.onAction,
+                            color: s.hovered || s.focused
+                                ? Color.lerp(
+                                    c.onAction,
+                                    c.action,
+                                    s.pressed ? 0.56 : 0.44,
+                                  )!
+                                : c.onAction,
                             shape: BoxShape.circle,
                           ),
                         )

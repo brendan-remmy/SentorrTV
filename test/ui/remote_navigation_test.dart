@@ -8,6 +8,7 @@ import 'package:sentorr/ui/components/app_shell.dart';
 import 'package:sentorr/ui/components/buttons.dart';
 import 'package:sentorr/ui/components/inputs.dart';
 import 'package:sentorr/ui/components/interactive.dart';
+import 'package:sentorr/ui/components/select.dart';
 import 'package:sentorr/ui/pages/home/featured_hero.dart';
 import 'package:sentorr/ui/pages/launch/launch_states.dart';
 import 'package:sentorr/ui/pages/player/bar_visibility.dart';
@@ -460,62 +461,132 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.select);
       await tester.pump();
       expect(chosenDecoder, isTrue);
+
+      // 5. Close menu, let controls auto-hide while playing, then press an
+      //    arrow: focus resumes on Settings (last focused button), not Minimize!
+      ui.playing = true;
+      ui.closePanel();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump();
+      expect(ui.controlsVisible, isFalse);
+
+      openedSettings = false;
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      await tester.pump();
+      expect(ui.controlsVisible, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pumpAndSettle();
+      expect(openedSettings, isTrue);
     },
   );
 
-  testWidgets('remote focuses FeaturedHero Play/Resume and Details buttons', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(1280, 720);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets(
+    'remote navigates between FeaturedHero card (Details) and Play/Resume',
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 720);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
 
-    var played = false;
-    var openedDetails = false;
-    var rotationSupported = true;
+      var played = false;
+      var openedDetails = false;
+      var rotationSupported = true;
 
-    await tester.pumpWidget(
-      AdaptiveScope(
-        input: InputMode.remote,
-        child: MaterialApp(
-          theme: buildSentorrTheme(Brightness.dark),
-          home: Scaffold(
-            body: Builder(
-              builder: (context) {
-                rotationSupported = ScreenRotation.supported(context);
-                return FeaturedHero(
-                  title: 'Avengers: Doomsday',
-                  facts: const [],
-                  synopsis: 'Synopsis',
-                  artwork: const ColoredBox(color: Colors.black),
-                  playLabel: 'Resume',
-                  onPlay: () => played = true,
-                  onDetails: () => openedDetails = true,
-                );
-              },
+      await tester.pumpWidget(
+        AdaptiveScope(
+          input: InputMode.remote,
+          child: MaterialApp(
+            theme: buildSentorrTheme(Brightness.dark),
+            home: Scaffold(
+              body: Builder(
+                builder: (context) {
+                  rotationSupported = ScreenRotation.supported(context);
+                  return FeaturedHero(
+                    title: 'Avengers: Doomsday',
+                    facts: const [],
+                    synopsis: 'Synopsis',
+                    artwork: const ColoredBox(color: Colors.black),
+                    playLabel: 'Resume',
+                    onPlay: () => played = true,
+                    onDetails: () => openedDetails = true,
+                  );
+                },
+              ),
             ),
           ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(rotationSupported, isFalse);
+      );
+      await tester.pumpAndSettle();
+      expect(rotationSupported, isFalse);
 
-    Focus.of(tester.element(find.text('Resume'))).requestFocus();
-    await tester.pump();
-    await tester.sendKeyEvent(LogicalKeyboardKey.select);
-    await tester.pump();
-    expect(played, isTrue);
-    expect(openedDetails, isFalse);
+      // Focus Resume, then press Up to move onto the main hero card itself!
+      Focus.of(tester.element(find.text('Resume'))).requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(openedDetails, isTrue);
+      expect(played, isFalse);
 
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
-    await tester.pump();
-    await tester.sendKeyEvent(LogicalKeyboardKey.select);
-    await tester.pump();
-    expect(openedDetails, isTrue);
-    await tester.pump(const Duration(milliseconds: 200));
-  });
+      // Press Down from the hero card back to Resume and press Select to play!
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(played, isTrue);
+    },
+  );
+
+  testWidgets(
+    'remote navigates SSelect dropdown options without closing early',
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 720);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      var selected = 'Auto';
+      await tester.pumpWidget(
+        AdaptiveScope(
+          input: InputMode.remote,
+          child: MaterialApp(
+            theme: buildSentorrTheme(Brightness.dark),
+            home: Scaffold(
+              body: Center(
+                child: StatefulBuilder(
+                  builder: (context, setState) => SSelect<String>(
+                    options: const ['Auto', 'MediaCodec embed', 'Software'],
+                    selected: {selected},
+                    labelOf: (v) => v,
+                    semanticLabel: 'Video decoder',
+                    onSelected: (v) => setState(() => selected = v),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      Focus.of(tester.element(find.text('Auto'))).requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pumpAndSettle();
+
+      // Dropdown stays open while navigating options with D-pad Down!
+      expect(find.text('MediaCodec embed'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      expect(find.text('MediaCodec embed'), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pumpAndSettle();
+      expect(selected, 'MediaCodec embed');
+    },
+  );
 
   testWidgets(
     'remote jumps Right from TorrentPicker to Play and Left from Cancel back',

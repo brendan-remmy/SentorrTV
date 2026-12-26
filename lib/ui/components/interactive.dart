@@ -50,6 +50,7 @@ class Interactive extends StatefulWidget {
     this.autofocus = false,
     this.focusNode,
     this.paintFocusHighlight = true,
+    this.focusOutset = EdgeInsets.zero,
   });
 
   final Widget Function(BuildContext context, InteractionState state) builder;
@@ -64,6 +65,10 @@ class Interactive extends StatefulWidget {
   /// False when the builder renders its own fitted focus treatment (e.g. a
   /// solid light primary button).
   final bool paintFocusHighlight;
+
+  /// Optional breathing room expanding the painted focus highlight around
+  /// unpadded text links or media cards (where shelves/grids allocate bleed).
+  final EdgeInsets focusOutset;
 
   /// Overlay contexts (player) supply their own focus role.
   final Color? focusColor;
@@ -162,11 +167,12 @@ class _InteractiveState extends State<Interactive> {
           onTap: widget.onTap,
           child: CustomPaint(
             foregroundPainter: widget.paintFocusHighlight
-                ? _FocusHighlightPainter(
+                ? FocusHighlightPainter(
                     visible: _focused,
                     pressed: activePress,
                     color: ring,
                     radius: widget.borderRadius,
+                    outset: widget.focusOutset,
                   )
                 : null,
             // A semantic label replaces the visual text so it isn't read twice.
@@ -180,24 +186,30 @@ class _InteractiveState extends State<Interactive> {
   }
 }
 
-class _FocusHighlightPainter extends CustomPainter {
-  _FocusHighlightPainter({
+class FocusHighlightPainter extends CustomPainter {
+  FocusHighlightPainter({
     required this.visible,
     required this.pressed,
     required this.color,
     required this.radius,
+    this.outset = EdgeInsets.zero,
   });
 
   final bool visible;
   final bool pressed;
   final Color color;
   final double radius;
+  final EdgeInsets outset;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (!visible || size.isEmpty) return;
-    final bounds = Offset.zero & size;
-    final clampedRadius = radius.clamp(0.0, size.shortestSide / 2);
+    final bounds = outset.inflateRect(Offset.zero & size);
+    final extraRadius = (outset.horizontal + outset.vertical) / 4;
+    final clampedRadius = (radius + extraRadius).clamp(
+      0.0,
+      bounds.shortestSide / 2,
+    );
     final outer = RRect.fromRectAndRadius(
       bounds,
       Radius.circular(clampedRadius),
@@ -209,7 +221,7 @@ class _FocusHighlightPainter extends CustomPainter {
         ..color = color.withValues(alpha: pressed ? 0.32 : 0.20),
     );
     const stroke = 1.25;
-    if (size.shortestSide > stroke * 2) {
+    if (bounds.shortestSide > stroke * 2) {
       final inset = bounds.deflate(stroke / 2);
       final innerRadius = (clampedRadius - stroke / 2).clamp(
         0.0,
@@ -226,9 +238,10 @@ class _FocusHighlightPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_FocusHighlightPainter old) =>
+  bool shouldRepaint(FocusHighlightPainter old) =>
       old.visible != visible ||
       old.pressed != pressed ||
       old.color != color ||
-      old.radius != radius;
+      old.radius != radius ||
+      old.outset != outset;
 }

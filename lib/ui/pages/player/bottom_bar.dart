@@ -262,7 +262,8 @@ class BottomBar extends StatelessWidget {
   /// The clock at its widest for [duration], at the current text scale.
   static double _clockWidth(BuildContext context, Duration duration) {
     final sample = clockLabel(duration).replaceAll(RegExp(r'\d'), '0');
-    return _measure(context, '−$sample / $sample', context.type.timecode);
+    return _measure(context, '−$sample / $sample', context.type.timecode) +
+        Space.s16;
   }
 
   static double _badgeWidth(BuildContext context, String label) =>

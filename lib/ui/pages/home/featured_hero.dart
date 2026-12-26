@@ -1,17 +1,20 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
 
-import '../../components/buttons.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
 import '../../components/artwork_frame.dart';
+import '../../components/buttons.dart';
 import '../../components/cards/card_parts.dart';
-import '../../components/motion.dart';
 import '../../components/hero_frame.dart';
-import '../../shared/theme/theme.dart';
-import '../../shared/layout/adaptive.dart';
 import '../../components/interactive.dart';
+import '../../components/motion.dart';
+import '../../shared/layout/adaptive.dart';
+import '../../shared/theme/theme.dart';
 
 /// Spotlight backdrop with title, synopsis and the primary actions. Text sits
 /// over bottom and leading artwork fades rather than trusting the image.
-class FeaturedHero extends StatelessWidget {
+class FeaturedHero extends StatefulWidget {
   const FeaturedHero({
     super.key,
     required this.title,
@@ -48,6 +51,31 @@ class FeaturedHero extends StatelessWidget {
   final VoidCallback? onDetails;
 
   @override
+  State<FeaturedHero> createState() => _FeaturedHeroState();
+}
+
+class _FeaturedHeroState extends State<FeaturedHero> {
+  bool _cardFocused = false;
+  bool _cardPressed = false;
+  Timer? _pressTimer;
+
+  @override
+  void dispose() {
+    _pressTimer?.cancel();
+    super.dispose();
+  }
+
+  void _activateDetails() {
+    if (widget.onDetails == null) return;
+    _pressTimer?.cancel();
+    setState(() => _cardPressed = true);
+    _pressTimer = Timer(const Duration(milliseconds: 140), () {
+      if (mounted) setState(() => _cardPressed = false);
+    });
+    widget.onDetails?.call();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, box) {
@@ -73,25 +101,21 @@ class FeaturedHero extends StatelessWidget {
           ),
           // Keyed by title so each change replays the reveal.
           child: _Copy(
-            key: ValueKey(title),
-            hero: this,
+            key: ValueKey(widget.title),
+            hero: widget,
             wide: wide,
             compact: compact,
             short: short,
             banner: banner,
           ),
         );
-        // The artwork opens the title too, as a poster does; the actions
-        // inside keep their own taps. On TV remotes, focus goes directly to
-        // the Play/Resume and Details buttons inside rather than trapping on
-        // the outer backdrop box.
         final remote = context.input == InputMode.remote;
         Widget buildHero() => HeroFrame(
           banner: banner,
           background: Stack(
             fit: StackFit.expand,
             children: [
-              artwork,
+              widget.artwork,
               const ArtworkFade(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
@@ -121,9 +145,9 @@ class FeaturedHero extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         copy,
-                        if (pager != null) ...[
+                        if (widget.pager != null) ...[
                           const SizedBox(height: Space.s16),
-                          Center(child: pager),
+                          Center(child: widget.pager),
                         ],
                       ],
                     )
@@ -131,22 +155,90 @@ class FeaturedHero extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Expanded(child: copy),
-                        if (pager != null) ...[
+                        if (widget.pager != null) ...[
                           const SizedBox(width: Space.s16),
-                          pager!,
+                          widget.pager!,
                         ],
                       ],
                     ),
             ),
           ),
         );
-        if (remote) return buildHero();
-        return Interactive(
-          onTap: onDetails,
-          semanticLabel: 'Details for $title',
-          excludeChildSemantics: false,
-          borderRadius: Radii.card,
-          builder: (context, _) => buildHero(),
+        if (!remote) {
+          return Interactive(
+            onTap: widget.onDetails,
+            semanticLabel: 'Details for ${widget.title}',
+            excludeChildSemantics: false,
+            borderRadius: Radii.panel,
+            builder: (context, _) => buildHero(),
+          );
+        }
+        // On TV remotes, keep the card's focus region above the bottom action
+        // row so D-pad Up/Down moves freely between selecting the whole card
+        // (scrolling the very top into view and opening Details) and pressing
+        // Play/Resume directly.
+        return CustomPaint(
+          foregroundPainter: FocusHighlightPainter(
+            visible: _cardFocused,
+            pressed: _cardPressed,
+            color: context.colors.focus,
+            radius: Radii.panel,
+          ),
+          child: Stack(
+            children: [
+              buildHero(),
+              if (widget.onDetails != null)
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  bottom: pad + ControlHeights.touch + Space.s16,
+                  child: Semantics(
+                    button: true,
+                    label: 'Details for ${widget.title}',
+                    child: FocusableActionDetector(
+                      onFocusChange: (focused) {
+                        setState(() => _cardFocused = focused);
+                        if (focused) {
+                          WidgetsBinding.instance.addPostFrameCallback((_) {
+                            if (mounted) {
+                              Scrollable.ensureVisible(
+                                context,
+                                alignment: 0.0,
+                                duration: const Duration(milliseconds: 180),
+                              );
+                            }
+                          });
+                        }
+                      },
+                      shortcuts: const {
+                        SingleActivator(LogicalKeyboardKey.enter):
+                            ActivateIntent(),
+                        SingleActivator(LogicalKeyboardKey.space):
+                            ActivateIntent(),
+                        SingleActivator(LogicalKeyboardKey.select):
+                            ActivateIntent(),
+                        SingleActivator(LogicalKeyboardKey.gameButtonA):
+                            ActivateIntent(),
+                      },
+                      actions: {
+                        ActivateIntent: CallbackAction<ActivateIntent>(
+                          onInvoke: (_) {
+                            _activateDetails();
+                            return null;
+                          },
+                        ),
+                      },
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.translucent,
+                        onTap: widget.onDetails,
+                        child: const SizedBox.expand(),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         );
       },
     );
@@ -175,7 +267,7 @@ class _Copy extends StatelessWidget {
   /// A phone banner: badge, title and actions only.
   final bool banner;
 
-  List<Widget> _parts(BuildContext context, SentorrType type) => [
+  List<Widget> _parts(SentorrType type) => [
     if (hero.badge != null)
       Padding(
         padding: const EdgeInsets.only(bottom: Space.s12),
@@ -237,12 +329,6 @@ class _Copy extends StatelessWidget {
                 icon: Icons.play_arrow_rounded,
                 onPressed: hero.onPlay,
               ),
-          if (context.input == InputMode.remote && hero.onDetails != null)
-            SButton(
-              label: 'Details',
-              icon: Icons.info_outline_rounded,
-              onPressed: hero.onDetails,
-            ),
         ],
       ),
     ),
@@ -259,7 +345,7 @@ class _Copy extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            for (final (i, part) in _parts(context, type).indexed)
+            for (final (i, part) in _parts(type).indexed)
               Reveal(
                 delay: Duration(milliseconds: 70 * i),
                 child: part,
