@@ -6,6 +6,7 @@ import '../../player/session.dart';
 import '../shared/player_view.dart';
 import '../shared/title_route.dart';
 import 'back_gesture.dart';
+import 'focus_column.dart';
 import 'motion.dart';
 import 'bottom_nav.dart';
 import 'page_stack.dart';
@@ -156,38 +157,46 @@ class AppShell extends ConsumerWidget {
                 );
               }
               return SafeArea(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SideNav(current: current, onSelect: go),
-                    // Pages sit on a panel above the canvas the nav shares.
-                    Expanded(
-                      // A phone on its side keeps every row for the page.
-                      child: layout.phoneLandscape
-                          ? ColoredBox(
-                              color: context.colors.surface,
-                              child: content,
-                            )
-                          : Padding(
-                              padding: const EdgeInsets.fromLTRB(
-                                0,
-                                Space.s8,
-                                Space.s8,
-                                Space.s8,
-                              ),
-                              child: DepthBox(
-                                style: context.depth.of(SurfaceDepth.panel),
-                                radius: Radii.panel,
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(
-                                    Radii.panel,
-                                  ),
+                child: FocusTraversalGroup(
+                  policy: ColumnFocusTraversalPolicy(),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      FocusColumn(
+                        stackedRows: true,
+                        child: SideNav(current: current, onSelect: go),
+                      ),
+                      // Pages sit on a panel above the canvas the nav shares.
+                      Expanded(
+                        child: FocusColumn(
+                          // A phone on its side keeps every row for the page.
+                          child: layout.phoneLandscape
+                              ? ColoredBox(
+                                  color: context.colors.surface,
                                   child: content,
+                                )
+                              : Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    0,
+                                    Space.s8,
+                                    Space.s8,
+                                    Space.s8,
+                                  ),
+                                  child: DepthBox(
+                                    style: context.depth.of(SurfaceDepth.panel),
+                                    radius: Radii.panel,
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(
+                                        Radii.panel,
+                                      ),
+                                      child: content,
+                                    ),
+                                  ),
                                 ),
-                              ),
-                            ),
-                    ),
-                  ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               );
             },

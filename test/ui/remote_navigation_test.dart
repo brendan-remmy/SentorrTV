@@ -6,9 +6,11 @@ import 'package:sentorr/torrents/models.dart';
 import 'package:sentorr/torrents/resolution_models.dart';
 import 'package:sentorr/ui/components/app_shell.dart';
 import 'package:sentorr/ui/components/buttons.dart';
+import 'package:sentorr/ui/components/focus_column.dart';
 import 'package:sentorr/ui/components/inputs.dart';
 import 'package:sentorr/ui/components/interactive.dart';
 import 'package:sentorr/ui/components/select.dart';
+import 'package:sentorr/ui/components/toggle.dart';
 import 'package:sentorr/ui/pages/home/featured_hero.dart';
 import 'package:sentorr/ui/pages/launch/launch_states.dart';
 import 'package:sentorr/ui/pages/player/bar_visibility.dart';
@@ -700,6 +702,283 @@ void main() {
     expect(ui.aspectMode.boxFit, BoxFit.fill);
     expect(ui.cycleAspectMode(), VideoAspectMode.original);
   });
+
+  testWidgets(
+    'remote keeps Up/Down within each Settings column and matches Y on Left/Right',
+    (tester) async {
+      tester.view.physicalSize = const Size(962, 541);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final searchFocus = FocusNode(debugLabel: 'SearchSettings');
+      final catTopFocus = FocusNode(debugLabel: 'FindingTorrents');
+      final catMidFocus = FocusNode(debugLabel: 'SyncBackup');
+      final catBotFocus = FocusNode(debugLabel: 'UpdatesAbout');
+
+      final rightTopFocus = FocusNode(debugLabel: 'PirateBayToggle');
+      final rightMidToggleFocus = FocusNode(debugLabel: 'SeasonPacksToggle');
+      final leftAlignedBtnFocus = FocusNode(debugLabel: 'ResetButton');
+      final segLeftFocus = FocusNode(debugLabel: 'ThemeSystem');
+      final segRightFocus = FocusNode(debugLabel: 'ThemeDark');
+      final rightBotFocus = FocusNode(debugLabel: 'BottomToggle');
+
+      for (final n in [
+        searchFocus,
+        catTopFocus,
+        catMidFocus,
+        catBotFocus,
+        rightTopFocus,
+        rightMidToggleFocus,
+        leftAlignedBtnFocus,
+        segLeftFocus,
+        segRightFocus,
+        rightBotFocus,
+      ]) {
+        addTearDown(n.dispose);
+      }
+
+      Widget navItem(String label, FocusNode node) => Interactive(
+        focusNode: node,
+        onTap: () {},
+        semanticLabel: label,
+        builder: (_, _) => SizedBox(
+          height: 36,
+          child: Align(alignment: Alignment.centerLeft, child: Text(label)),
+        ),
+      );
+
+      Widget toggleRow(String label, FocusNode node) => SizedBox(
+        height: 48,
+        child: Row(
+          children: [
+            Expanded(child: Text(label)),
+            SToggle(
+              value: true,
+              focusNode: node,
+              onChanged: (_) {},
+              semanticLabel: label,
+            ),
+          ],
+        ),
+      );
+
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      container
+          .read(appDestinationProvider.notifier)
+          .go(AppDestination.settings);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: AdaptiveScope(
+            input: InputMode.remote,
+            child: MaterialApp(
+              theme: buildSentorrTheme(Brightness.dark),
+              home: AppShell(
+                pages: {
+                  AppDestination.home: const SizedBox.shrink(),
+                  AppDestination.search: const SizedBox.shrink(),
+                  AppDestination.lists: const SizedBox.shrink(),
+                  AppDestination.downloads: const SizedBox.shrink(),
+                  AppDestination.settings: Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        FocusColumn(
+                          stackedRows: true,
+                          child: SizedBox(
+                            width: 200,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                STextField(
+                                  focusNode: searchFocus,
+                                  hint: 'Search settings',
+                                ),
+                                const SizedBox(height: 16),
+                                navItem('Finding torrents', catTopFocus),
+                                const SizedBox(height: 140),
+                                navItem('Sync & backup', catMidFocus),
+                                const SizedBox(height: 150),
+                                navItem('Updates & about', catBotFocus),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 24),
+                        Expanded(
+                          child: FocusColumn(
+                            stackedRows: true,
+                            child: SingleChildScrollView(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  // Tall non-focusable section header above the
+                                  // first setting (lower than Col 1 & Col 2 tops).
+                                  const SizedBox(
+                                    height: 84,
+                                    child: Text('Finding torrents header'),
+                                  ),
+                                  toggleRow('Pirate Bay', rightTopFocus),
+                                  // Tall group header gap that previously made
+                                  // Col 2 items closer in Y than the next row!
+                                  const SizedBox(
+                                    height: 92,
+                                    child: Text('Prompt before choosing'),
+                                  ),
+                                  toggleRow(
+                                    'Season packs',
+                                    rightMidToggleFocus,
+                                  ),
+                                  const SizedBox(height: 24),
+                                  // Left-aligned button directly below a
+                                  // right-aligned toggle (zero X overlap).
+                                  Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: Interactive(
+                                      focusNode: leftAlignedBtnFocus,
+                                      onTap: () {},
+                                      semanticLabel: 'Reset defaults',
+                                      builder: (_, _) => const SizedBox(
+                                        width: 120,
+                                        height: 36,
+                                        child: Text('Reset defaults'),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 24),
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.end,
+                                    children: [
+                                      Interactive(
+                                        focusNode: segLeftFocus,
+                                        onTap: () {},
+                                        semanticLabel: 'System',
+                                        builder: (_, _) => const SizedBox(
+                                          width: 72,
+                                          height: 36,
+                                          child: Text('System'),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Interactive(
+                                        focusNode: segRightFocus,
+                                        onTap: () {},
+                                        semanticLabel: 'Dark',
+                                        builder: (_, _) => const SizedBox(
+                                          width: 72,
+                                          height: 36,
+                                          child: Text('Dark'),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 80),
+                                  toggleRow('Auto countdown', rightBotFocus),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                },
+                titlePage: (_) => const SizedBox.shrink(),
+                personPage: (_) => const SizedBox.shrink(),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 1. Focus top item of Column 3: pressing Up stays on rightTopFocus
+      //    (never jumps to Column 2 'Search settings' or Column 1 'Home').
+      rightTopFocus.requestFocus();
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pumpAndSettle();
+      expect(rightTopFocus.hasFocus, isTrue);
+
+      // 2. Pressing Down in Column 3 steps through every row in Column 3
+      //    (across tall headers and from right-aligned toggle to left-aligned
+      //    button) without ever jumping into Column 2.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(rightMidToggleFocus.hasFocus, isTrue);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(leftAlignedBtnFocus.hasFocus, isTrue);
+
+      // Down into the 2-button row picks 'System' (closest in X to left button),
+      // Right moves within the row to 'Dark', Down reaches bottom toggle, and
+      // another Down stays in Column 3!
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(segLeftFocus.hasFocus, isTrue);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      expect(segRightFocus.hasFocus, isTrue);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(rightBotFocus.hasFocus, isTrue);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(rightBotFocus.hasFocus, isTrue);
+
+      // 3. From bottom of Column 3 (near bottom of screen), pressing Left jumps
+      //    to the bottom item of Column 2 ('Updates & about'), NOT the top!
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pumpAndSettle();
+      expect(catBotFocus.hasFocus, isTrue);
+
+      // Pressing Down past bottom of Column 2 stays on 'Updates & about'.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(catBotFocus.hasFocus, isTrue);
+
+      // 4. Move Up to middle of Column 2 ('Sync & backup'), press Right: lands
+      //    on the middle-of-screen item in Column 3, NOT top or bottom!
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pumpAndSettle();
+      expect(catMidFocus.hasFocus, isTrue);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      expect(rightTopFocus.hasFocus, isFalse);
+      expect(rightBotFocus.hasFocus, isFalse);
+
+      // 5. Move back Left to Column 2, Up to top ('Search settings'), press Up
+      //    (stays in Column 2), then Left to Column 1 ('Home' in SideNav), and
+      //    press Up (stays on 'Home', never jumps back to Column 2!).
+      catTopFocus.requestFocus();
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pumpAndSettle();
+      expect(searchFocus.hasFocus, isTrue);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pumpAndSettle();
+      expect(searchFocus.hasFocus, isTrue);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pumpAndSettle();
+      final homeElement = tester.element(find.text('Home'));
+      expect(Focus.of(homeElement).hasFocus, isTrue);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pumpAndSettle();
+      expect(Focus.of(homeElement).hasFocus, isTrue);
+    },
+  );
 }
 
 class _StubPlayerActions implements PlayerActions {
